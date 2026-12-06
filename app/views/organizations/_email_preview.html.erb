@@ -1,6 +1,6 @@
 <%# Shown inline on the organization edit page by the email-preview Stimulus controller. %>
 <% html = email.html_part ? email.html_part.decoded : email.body.decoded %>
-<div class="card card-outline card-secondary mb-0" data-testid="email-preview">
+<div class="card card-outline card-secondary mb-0" style="max-width: 800px;" data-testid="email-preview">
   <div class="card-header">
     <p class="text-muted small mb-2">
       <i class="fa fa-info-circle"></i>
