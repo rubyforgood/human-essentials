@@ -502,8 +502,8 @@ RSpec.describe "Organizations", type: :request do
         end
       end
 
-      context "for the reminder email" do
-        let(:email_type) { "reminder" }
+      context "for the monthly deadline reminder email" do
+        let(:email_type) { "deadline_reminder" }
         let(:email_text) { "<div>See you soon, %{partner_name}!</div>" }
 
         it "renders the whole email with the given text and example values", :aggregate_failures do
@@ -518,6 +518,52 @@ RSpec.describe "Organizations", type: :request do
           expect(email_html.text).to include("Please contact #{organization.name} at bank@example.com")
           expect(email_html.text).to include("See you soon, Example Partner Agency!")
           expect(email_html.text).not_to include("Saved reminder text")
+        end
+      end
+
+      {
+        "distribution_reminder" => ["Example Partner Agency Distribution Reminder", "This is a friendly reminder that tomorrow"],
+        "partner_approval_request" => ["[Action Required] Approval requested for Example Partner Agency", "You've received a request to approve the account for Example Partner Agency"],
+        "partner_application_approved" => ["Application Approved", "You have been approved to make requests for essentials to"],
+        "partner_recertification_request" => ["[Action Required] Please Update Your Agency Information", "It's time to update your agency information!"],
+        "request_confirmation" => ["Requests Confirmation", "has received a request submitted by Jane Doe"],
+        "request_canceled" => ["Your essentials request (#1042) has been canceled.", "500 x Kids (Size 4)"],
+        "role_added" => ["Role Added", "Hello Alex Smith"]
+      }.each do |type, (subject_text, body_text)|
+        context "for the #{type} email" do
+          let(:email_type) { type }
+
+          it "renders the whole email with example values", :aggregate_failures do
+            expect { subject }.not_to change { [Partner.count, Distribution.count, Request.count, User.count] }
+
+            expect(response).to be_successful
+            expect(preview.text).to include(subject_text)
+            expect(preview.text).not_to include("Unsaved changes are included")
+            expect(email_html.text).to include(body_text)
+          end
+        end
+      end
+
+      context "for a text-only email" do
+        let(:email_type) { "partner_recertification_request" }
+
+        it "keeps its line breaks" do
+          subject
+          expect(email_html.at_css("pre").text).to include("Hi Example Partner Agency\n\nIt's time to update")
+        end
+      end
+
+      context "for the request confirmation email" do
+        let(:email_type) { "request_confirmation" }
+
+        it "copies the bank only when it receives emails on requests" do
+          organization.update!(receive_email_on_requests: false)
+          subject
+          expect(preview.text).not_to include("bank@example.com")
+
+          organization.update!(receive_email_on_requests: true)
+          post email_preview_organization_path, params: { email_type: email_type }
+          expect(Nokogiri::HTML(response.body).text).to include("bank@example.com")
         end
       end
 

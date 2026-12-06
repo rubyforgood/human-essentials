@@ -1,11 +1,11 @@
 import { Controller } from "@hotwired/stimulus"
 
 /*
- * EmailPreviewController expands an inline preview of one of the customizable
- * partner emails on the organization settings form. It sends the current
- * (possibly unsaved) contents of the rich text field to the server, which
- * renders the whole email with example values, and shows it in an iframe so
- * the email's styles stay separate from the page's.
+ * EmailPreviewController expands an inline preview of an email sent on the
+ * bank's behalf, on the organization settings form. The server renders the
+ * whole email with example values; for the customizable emails it also sends
+ * the current (possibly unsaved) contents of the email's rich text field. The
+ * email is shown in an iframe so its styles stay separate from the page's.
  */
 export default class extends Controller {
   static targets = ["button", "label", "output", "frame"]
@@ -13,6 +13,10 @@ export default class extends Controller {
     url: String,
     emailType: String,
     fieldName: String
+  }
+
+  connect() {
+    this.closedLabel = this.labelTarget.textContent
   }
 
   toggle() {
@@ -62,7 +66,7 @@ export default class extends Controller {
     this.isOpen = false
     this.outputTarget.classList.add("d-none")
     this.outputTarget.innerHTML = ""
-    this.labelTarget.textContent = "Preview email"
+    this.labelTarget.textContent = this.closedLabel
   }
 
   // Grow the iframe to fit the email so the page, not the iframe, scrolls.
@@ -85,6 +89,8 @@ export default class extends Controller {
   }
 
   emailText() {
+    if (!this.fieldNameValue) return ""
+
     const form = this.element.closest("form") || document
     const field = form.querySelector(`input[name="${this.fieldNameValue}"]`)
     return field ? field.value : ""

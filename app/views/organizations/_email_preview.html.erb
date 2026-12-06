@@ -1,10 +1,24 @@
 <%# Shown inline on the organization edit page by the email-preview Stimulus controller. %>
-<% html = email.html_part ? email.html_part.decoded : email.body.decoded %>
+<%# Locals: email (a Mail::Message), customizable (whether the bank can edit its text). %>
+<%
+  html =
+    if email.html_part
+      email.html_part.decoded
+    elsif email.mime_type == "text/html"
+      email.body.decoded
+    else
+      # Text-only emails: keep their line breaks.
+      tag.pre((email.text_part || email).decoded, style: "white-space: pre-wrap; font-family: sans-serif; font-size: 14px; margin: 16px;")
+    end
+  # Links in a preview point at example records, so make them inert.
+  inert_links = "<style>a { pointer-events: none; }</style>"
+  html = html.match?(/<head[^>]*>/i) ? html.sub(/<head[^>]*>/i) { |head| head + inert_links } : inert_links + html
+%>
 <div class="card card-outline card-secondary mb-0" style="max-width: 800px;" data-testid="email-preview">
   <div class="card-header">
     <p class="text-muted small mb-2">
       <i class="fa fa-info-circle"></i>
-      Preview using example partner details and dates. Unsaved changes are included.
+      Preview using example partner details and dates.<%= " Unsaved changes are included." if customizable %>
     </p>
     <dl class="row small mb-0">
       <dt class="col-sm-2">Subject</dt>
@@ -12,7 +26,11 @@
       <dt class="col-sm-2">From</dt>
       <dd class="col-sm-10 mb-0"><%= email[:from].to_s %></dd>
       <dt class="col-sm-2">To</dt>
-      <dd class="col-sm-10 mb-0"><%= email[:to].to_s %></dd>
+      <dd class="col-sm-10 mb-0"><%= email[:to].to_s.presence || "(no email address set)" %></dd>
+      <% if email[:cc].present? %>
+        <dt class="col-sm-2">Cc</dt>
+        <dd class="col-sm-10 mb-0"><%= email[:cc].to_s %></dd>
+      <% end %>
     </dl>
   </div>
   <div class="card-body p-0">
@@ -21,7 +39,7 @@
           sandbox: "allow-same-origin",
           title: "Email preview: #{email.subject}",
           class: "w-100 border-0 d-block",
-          style: "min-height: 200px;",
+          style: "min-height: 100px;",
           data: { email_preview_target: "frame", action: "load->email-preview#resize" }
         ) %>
   </div>

@@ -120,6 +120,10 @@
                 <%= f.input :invitation_text, label: "Custom Partner invitation message", wrapper: :input_group do %>
                   <%= f.text_area :invitation_text, class: "form-control" %>
                 <% end %>
+                <label class="d-block">Partner application emails</label>
+                <%= render "email_preview_toggle", email_type: "partner_approval_request", label: "Preview approval request email (sent to you)" %>
+                <%= render "email_preview_toggle", email_type: "partner_application_approved", label: "Preview application approved email" %>
+                <%= render "email_preview_toggle", email_type: "partner_recertification_request", label: "Preview recertification request email" %>
                 <%= f.label :partner_form_fields, 'Partner Profile sections' %>
                 <%= f.select(:partner_form_fields, Organization::ALL_PARTIALS, { include_hidden: true }, { multiple: true, class: 'form-control custom-select', 'data-controller': 'select2', 'data-select2-config-value': '{}'}) %>
                 <br>
@@ -151,22 +155,27 @@
                 <h4>Other emails</h4>
                 <div data-controller="reminder-toggle">
                   <%= f.input :deadline_reminders_enabled, label: 'Send monthly deadline reminder emails to partners?', as: :radio_buttons, collection: [[true, 'Yes'], [false, 'No']], label_method: :second, value_method: :first, input_html: { data: { 'reminder-toggle-target': 'source', action: 'change->reminder-toggle#toggle' } } %>
-                  <%= f.input :distribution_reminders_enabled, label: 'Send day-before distribution reminder emails to partners?', as: :radio_buttons, collection: [[true, 'Yes'], [false, 'No']], label_method: :second, value_method: :first %>
                   <div data-reminder-toggle-target="dependentField">
                     <%= render 'shared/deadline_day_fields', parent_form: f, parent_object: current_organization %>
                     <% default_reminder_email_text_hint = "You can use the variable <code>%{partner_name}</code> to include the partner's name in the message." %>
                     <%= f.input :reminder_email_text, label: "Additional text for reminder email", hint: default_reminder_email_text_hint.html_safe do %>
                       <%= f.rich_text_area :reminder_email_text, placeholder: 'Enter reminder email content...' %>
                     <% end %>
-                    <%= render "email_preview_toggle", email_type: "reminder", field_name: "organization[reminder_email_text]" %>
+                    <%= render "email_preview_toggle", email_type: "deadline_reminder", field_name: "organization[reminder_email_text]" %>
                   </div>
                 </div>
+                <%= f.input :distribution_reminders_enabled, label: 'Send day-before distribution reminder emails to partners?', as: :radio_buttons, collection: [[true, 'Yes'], [false, 'No']], label_method: :second, value_method: :first %>
+                <%= render "email_preview_toggle", email_type: "distribution_reminder", label: "Preview day-before distribution reminder email" %>
                 <% default_email_text_hint = "You can use the variables <code>%{partner_name}</code>, <code>%{delivery_method}</code>, <code>%{distribution_date}</code>, and <code>%{comment}</code> to include the partner's name, delivery method, distribution date, and comments sent in the request." %>
                 <%= f.input :default_email_text, label: "Distribution email content", hint: default_email_text_hint.html_safe do %>
                   <%= f.rich_text_area :default_email_text, placeholder: 'Enter distribution email content...' %>
                 <% end %>
                 <%= render "email_preview_toggle", email_type: "distribution", field_name: "organization[default_email_text]" %>
                 <%= f.input :receive_email_on_requests, label: 'Receive email when Partner makes a Request?', as: :radio_buttons, collection: [[true, 'Yes'], [false, 'No']], label_method: :second, value_method: :first %>
+                <%= render "email_preview_toggle", email_type: "request_confirmation", label: "Preview request confirmation email" %>
+                <label class="d-block">More emails we send</label>
+                <%= render "email_preview_toggle", email_type: "request_canceled", label: "Preview request canceled email" %>
+                <%= render "email_preview_toggle", email_type: "role_added", label: "Preview role added email (sent to your users)" %>
                 <hr>
 
                 <h4>Printing</h4>
