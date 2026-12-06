@@ -158,12 +158,14 @@
                     <%= f.input :reminder_email_text, label: "Additional text for reminder email", hint: default_reminder_email_text_hint.html_safe do %>
                       <%= f.rich_text_area :reminder_email_text, placeholder: 'Enter reminder email content...' %>
                     <% end %>
+                    <%= render "email_preview_toggle", email_type: "reminder", field_name: "organization[reminder_email_text]" %>
                   </div>
                 </div>
                 <% default_email_text_hint = "You can use the variables <code>%{partner_name}</code>, <code>%{delivery_method}</code>, <code>%{distribution_date}</code>, and <code>%{comment}</code> to include the partner's name, delivery method, distribution date, and comments sent in the request." %>
                 <%= f.input :default_email_text, label: "Distribution email content", hint: default_email_text_hint.html_safe do %>
                   <%= f.rich_text_area :default_email_text, placeholder: 'Enter distribution email content...' %>
                 <% end %>
+                <%= render "email_preview_toggle", email_type: "distribution", field_name: "organization[default_email_text]" %>
                 <%= f.input :receive_email_on_requests, label: 'Receive email when Partner makes a Request?', as: :radio_buttons, collection: [[true, 'Yes'], [false, 'No']], label_method: :second, value_method: :first %>
                 <hr>
 

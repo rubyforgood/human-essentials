@@ -95,6 +95,7 @@ Rails.application.routes.draw do
       post :resend_user_invitation
       post :promote_to_org_admin
       post :demote_to_user
+      post :email_preview
     end
   end
 

@@ -201,6 +201,13 @@ RSpec.describe "Organizations", type: :request do
       it { expect(response).to redirect_to(dashboard_path) }
       it { expect(response).to have_error }
     end
+
+    describe "POST #email_preview" do
+      before { post email_preview_organization_path, params: { email_type: "distribution", email_text: "Hi" } }
+
+      it { expect(response).to redirect_to(dashboard_path) }
+      it { expect(response).to have_error }
+    end
   end
 
   context "While signed in as an organization admin" do
@@ -446,6 +453,80 @@ RSpec.describe "Organizations", type: :request do
 
         it "can update include_packages_in_distribution_export" do
           expect { subject }.to change { organization.reload.include_packages_in_distribution_export }.to true
+        end
+      end
+    end
+
+    describe "POST #email_preview" do
+      let(:email_text) { "" }
+      let(:preview) { Nokogiri::HTML(response.body) }
+      let(:email_html) { Nokogiri::HTML(preview.at_css("iframe")["srcdoc"]) }
+
+      subject { post email_preview_organization_path, params: { email_type: email_type, email_text: email_text } }
+
+      before { organization.update!(email: "bank@example.com", default_email_text: "Saved distribution text", reminder_email_text: "Saved reminder text") }
+
+      context "for the distribution email" do
+        let(:email_type) { "distribution" }
+        let(:email_text) { "<div>Hi %{partner_name}, your items will be %{delivery_method} on %{distribution_date}. Note: %{comment}</div>" }
+
+        it "renders the whole email with the given text and example values", :aggregate_failures do
+          travel_to Time.zone.local(2026, 3, 2) do
+            subject
+          end
+
+          expect(response).to be_successful
+          expect(preview.text).to include("Your Distribution from #{organization.name}")
+          expect(preview.text).to include(EmailTemplatePreviewMailer::EXAMPLE_PARTNER_EMAIL)
+          expect(email_html.text).to include("From: bank@example.com")
+          expect(email_html.text).to include(
+            "Hi Example Partner Agency, your items will be picked up on 03/09/2026. " \
+            "Note: Please include extra size 4 diapers if you have them."
+          )
+          expect(email_html.text).to include("This email was sent with")
+          expect(email_html.text).not_to include("Saved distribution text")
+        end
+
+        it "does not save the text or create any records" do
+          expect { subject }.not_to change { [Partner.count, Distribution.count, ActionText::RichText.count] }
+          expect(organization.reload.default_email_text.to_plain_text).to eq("Saved distribution text")
+        end
+
+        context "when the text is blank" do
+          let(:email_text) { "" }
+
+          it "shows the default distribution email text" do
+            subject
+            expect(email_html.text).to include("You have a new distribution from #{organization.name}.")
+          end
+        end
+      end
+
+      context "for the reminder email" do
+        let(:email_type) { "reminder" }
+        let(:email_text) { "<div>See you soon, %{partner_name}!</div>" }
+
+        it "renders the whole email with the given text and example values", :aggregate_failures do
+          travel_to Time.zone.local(2026, 3, 2) do
+            subject
+          end
+
+          expect(response).to be_successful
+          expect(preview.text).to include("#{organization.name} Deadline Reminder")
+          expect(email_html.text).to include("Hello Example Partner Agency")
+          expect(email_html.text).to include("submitted by Fri, 10 Apr 2026")
+          expect(email_html.text).to include("Please contact #{organization.name} at bank@example.com")
+          expect(email_html.text).to include("See you soon, Example Partner Agency!")
+          expect(email_html.text).not_to include("Saved reminder text")
+        end
+      end
+
+      context "with an unknown email type" do
+        let(:email_type) { "destroy" }
+
+        it "is a bad request" do
+          subject
+          expect(response).to have_http_status(:bad_request)
         end
       end
     end

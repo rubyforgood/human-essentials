@@ -1,0 +1,28 @@
+<%# Shown inline on the organization edit page by the email-preview Stimulus controller. %>
+<% html = email.html_part ? email.html_part.decoded : email.body.decoded %>
+<div class="card card-outline card-secondary mb-0" data-testid="email-preview">
+  <div class="card-header">
+    <p class="text-muted small mb-2">
+      <i class="fa fa-info-circle"></i>
+      Preview using example partner details and dates. Unsaved changes are included.
+    </p>
+    <dl class="row small mb-0">
+      <dt class="col-sm-2">Subject</dt>
+      <dd class="col-sm-10 mb-0"><%= email.subject %></dd>
+      <dt class="col-sm-2">From</dt>
+      <dd class="col-sm-10 mb-0"><%= email[:from].to_s %></dd>
+      <dt class="col-sm-2">To</dt>
+      <dd class="col-sm-10 mb-0"><%= email[:to].to_s %></dd>
+    </dl>
+  </div>
+  <div class="card-body p-0">
+    <%= tag.iframe(
+          srcdoc: html,
+          sandbox: "allow-same-origin",
+          title: "Email preview: #{email.subject}",
+          class: "w-100 border-0 d-block",
+          style: "min-height: 200px;",
+          data: { email_preview_target: "frame", action: "load->email-preview#resize" }
+        ) %>
+  </div>
+</div>

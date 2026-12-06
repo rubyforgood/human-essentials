@@ -1,0 +1,15 @@
+<%# Button that expands an inline preview of a customizable partner email. %>
+<%# Locals: email_type ("distribution" or "reminder"), field_name (the rich text input's name). %>
+<div class="mb-3"
+     data-controller="email-preview"
+     data-email-preview-url-value="<%= email_preview_organization_path %>"
+     data-email-preview-email-type-value="<%= email_type %>"
+     data-email-preview-field-name-value="<%= field_name %>">
+  <button type="button"
+          class="btn btn-outline-secondary btn-sm"
+          data-email-preview-target="button"
+          data-action="email-preview#toggle">
+    <i class="fa fa-eye"></i> <span data-email-preview-target="label">Preview email</span>
+  </button>
+  <div class="mt-2 d-none" data-email-preview-target="output" aria-live="polite"></div>
+</div>
