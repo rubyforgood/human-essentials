@@ -77,6 +77,54 @@ RSpec.describe "Organization management", type: :system, js: true do
         choose('organization[deadline_reminders_enabled]', option: true)
       end
 
+      it "previews the distribution email inline with example values and unsaved text" do
+        find("trix-editor#organization_default_email_text").set("Hello %{partner_name}, see you on %{distribution_date}!")
+
+        within("[data-controller='email-preview'][data-email-preview-email-type-value='distribution']") do
+          click_on "Preview email"
+          expect(page).to have_content("Your Distribution from #{organization.name}")
+
+          within_frame(find("iframe")) do
+            expect(page).to have_content("Hello Example Partner Agency, see you on #{(Time.zone.today + 7.days).strftime("%m/%d/%Y")}!")
+          end
+
+          click_on "Hide preview"
+          expect(page).not_to have_css("iframe")
+        end
+
+        expect(organization.reload.default_email_text.to_plain_text).not_to include("Hello %{partner_name}")
+      end
+
+      it "previews the reminder email inline" do
+        choose_deadline_reminders_yes
+        find("trix-editor#organization_reminder_email_text").set("Thanks, %{partner_name}!")
+
+        within("[data-controller='email-preview'][data-email-preview-email-type-value='deadline_reminder']") do
+          click_on "Preview email"
+          expect(page).to have_content("#{organization.name} Deadline Reminder")
+
+          within_frame(find("iframe")) do
+            expect(page).to have_content("Hello Example Partner Agency")
+            expect(page).to have_content("Thanks, Example Partner Agency!")
+          end
+        end
+      end
+
+      it "previews emails the bank cannot customize" do
+        within("[data-controller='email-preview'][data-email-preview-email-type-value='partner_application_approved']") do
+          click_on "Preview application approved email"
+          expect(page).to have_content("Application Approved")
+
+          within_frame(find("iframe")) do
+            expect(page).to have_content("Hi Example Partner Agency")
+            expect(page).to have_content("You have been approved to make requests for essentials to #{organization.name}")
+          end
+
+          click_on "Hide preview"
+          expect(page).to have_button("Preview application approved email")
+        end
+      end
+
       it "shows the reminder schedule fields only when monthly deadline reminders are enabled" do
         expect(page).to have_content("Send monthly deadline reminder emails to partners?")
         expect(page).not_to have_field("Deadline day in reminder email", visible: :visible)

@@ -26,6 +26,20 @@ class OrganizationsController < ApplicationController
     end
   end
 
+  # Renders one of the emails sent on the bank's behalf, filled in with example
+  # values. For the customizable emails it uses the (possibly unsaved) text
+  # from the edit form.
+  def email_preview
+    email_type = params[:email_type].to_s
+    return head(:bad_request) unless EmailTemplatePreviewMailer::EMAIL_TYPES.include?(email_type)
+
+    @email = EmailTemplatePreviewMailer.public_send(email_type, current_organization, params[:email_text].to_s).message
+    render partial: "email_preview", locals: {
+      email: @email,
+      customizable: EmailTemplatePreviewMailer::CUSTOMIZABLE_EMAIL_TYPES.include?(email_type)
+    }
+  end
+
   def invite_user
     UserInviteService.invite(email: params[:email],
       name: params[:name],

@@ -1,0 +1,17 @@
+<%# Button that expands an inline preview of an email sent on the bank's behalf. %>
+<%# Locals: email_type (one of EmailTemplatePreviewMailer::EMAIL_TYPES), %>
+<%#   label (optional button text), field_name (optional: the name of the rich text input holding the email's custom text). %>
+<% label = local_assigns.fetch(:label, "Preview email") %>
+<div class="mb-3"
+     data-controller="email-preview"
+     data-email-preview-url-value="<%= email_preview_organization_path %>"
+     data-email-preview-email-type-value="<%= email_type %>"
+     data-email-preview-field-name-value="<%= local_assigns[:field_name] %>">
+  <button type="button"
+          class="btn btn-outline-secondary btn-sm"
+          data-email-preview-target="button"
+          data-action="email-preview#toggle">
+    <i class="fa fa-eye"></i> <span data-email-preview-target="label"><%= label %></span>
+  </button>
+  <div class="mt-2 d-none" data-email-preview-target="output" aria-live="polite"></div>
+</div>
