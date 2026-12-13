@@ -1,5 +1,5 @@
-<%# Shown inline on the organization edit page by the email-preview Stimulus controller. %>
-<%# Locals: email (a Mail::Message), customizable (whether the bank can edit its text). %>
+<%# Shown inline by the email-preview Stimulus controller. %>
+<%# Locals: email (a Mail::Message), note (what the preview is based on, shown above it). %>
 <%
   html =
     if email.html_part
@@ -18,7 +18,7 @@
   <div class="card-header">
     <p class="text-muted small mb-2">
       <i class="fa fa-info-circle"></i>
-      Preview using example partner details and dates.<%= " Unsaved changes are included." if customizable %>
+      <%= note %>
     </p>
     <dl class="row small mb-0">
       <dt class="col-sm-2">Subject</dt>

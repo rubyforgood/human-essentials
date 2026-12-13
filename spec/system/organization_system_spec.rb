@@ -81,14 +81,14 @@ RSpec.describe "Organization management", type: :system, js: true do
         find("trix-editor#organization_default_email_text").set("Hello %{partner_name}, see you on %{distribution_date}!")
 
         within("[data-controller='email-preview'][data-email-preview-email-type-value='distribution']") do
-          click_on "Preview email"
+          click_on "Preview distribution email"
           expect(page).to have_content("Your Distribution from #{organization.name}")
 
           within_frame(find("iframe")) do
             expect(page).to have_content("Hello Example Partner Agency, see you on #{(Time.zone.today + 7.days).strftime("%m/%d/%Y")}!")
           end
 
-          click_on "Hide preview"
+          click_on "Hide preview of distribution email"
           expect(page).not_to have_css("iframe")
         end
 
@@ -100,13 +100,44 @@ RSpec.describe "Organization management", type: :system, js: true do
         find("trix-editor#organization_reminder_email_text").set("Thanks, %{partner_name}!")
 
         within("[data-controller='email-preview'][data-email-preview-email-type-value='deadline_reminder']") do
-          click_on "Preview email"
+          click_on "Preview deadline reminder email"
           expect(page).to have_content("#{organization.name} Deadline Reminder")
 
           within_frame(find("iframe")) do
             expect(page).to have_content("Hello Example Partner Agency")
             expect(page).to have_content("Thanks, Example Partner Agency!")
           end
+        end
+      end
+
+      it "updates the open partner invitation preview as the message is typed" do
+        within("[data-controller='email-preview'][data-email-preview-email-type-value='partner_invitation']") do
+          click_on "Preview partner invitation email"
+          expect(page).to have_content("You've been invited to be a partner with #{organization.name}")
+          within_frame(find("iframe")) do
+            expect(page).to have_content("You've been invited to become a partner with #{organization.name}!")
+          end
+        end
+
+        fill_in "organization_invitation_text", with: "We look forward to working with you"
+
+        # Check the frame's srcdoc from the page: Capybara retries this, while
+        # inside the frame it could keep reading the copy being replaced.
+        within("[data-controller='email-preview'][data-email-preview-email-type-value='partner_invitation']") do
+          expect(page).to have_css("iframe[srcdoc*='We look forward to working with you']")
+        end
+      end
+
+      it "updates the open distribution preview as the rich text is edited" do
+        within("[data-controller='email-preview'][data-email-preview-email-type-value='distribution']") do
+          click_on "Preview distribution email"
+          expect(page).to have_css("iframe")
+        end
+
+        find("trix-editor#organization_default_email_text").set("Thanks, %{partner_name}!")
+
+        within("[data-controller='email-preview'][data-email-preview-email-type-value='distribution']") do
+          expect(page).to have_css("iframe[srcdoc*='Thanks, Example Partner Agency!']")
         end
       end
 
@@ -120,7 +151,7 @@ RSpec.describe "Organization management", type: :system, js: true do
             expect(page).to have_content("You have been approved to make requests for essentials to #{organization.name}")
           end
 
-          click_on "Hide preview"
+          click_on "Hide preview of application approved email"
           expect(page).to have_button("Preview application approved email")
         end
       end

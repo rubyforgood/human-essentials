@@ -291,6 +291,25 @@ RSpec.describe "Requests", type: :system, js: true do
         expect(request.reload.discard_reason).to eq(reason)
       end
 
+      it 'previews the cancellation email, updating it as the reason is typed' do
+        click_on 'Cancel'
+
+        click_on 'Preview cancellation email'
+        expect(page).to have_content("Your essentials request (##{request.id}) has been canceled.")
+        within_frame(find('iframe')) do
+          expect(page).to have_content('Reason Provided')
+        end
+
+        fill_in 'Cancellation reason *', with: reason
+        # Check the frame's srcdoc from the page: Capybara retries this, while
+        # inside the frame it could keep reading the copy being replaced.
+        expect(page).to have_css("iframe[srcdoc*='#{reason}']")
+
+        click_on 'Hide preview of cancellation email'
+        expect(page).not_to have_css('iframe')
+        expect(request.reload.discarded_at).to eq(nil)
+      end
+
       it 'should show the partners name, requesters email, request date, comments' do
         click_on 'Cancel'
 

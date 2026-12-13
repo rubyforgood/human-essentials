@@ -254,7 +254,9 @@ Rails.application.routes.draw do
     get :print_picklist, on: :member
   end
   resources :requests, except: %i(destroy) do
-    resource :cancelation, only: [:new, :create], controller: 'requests/cancelation'
+    resource :cancelation, only: [:new, :create], controller: 'requests/cancelation' do
+      post :preview
+    end
     get :print, on: :member
     collection do
       get :partner_requests

@@ -11,10 +11,10 @@ RSpec.describe RequestMailer, type: :mailer do
       it "renders the body with correct text with partner information" do
         html = html_body(subject)
         expect(html).to include("Hello there, <strong>#{request.partner.name}</strong>")
-        expect(html).to include("One of your essentials requests (##{request.id}) have been canceled.")
+        expect(html).to include("One of your essentials requests (##{request.id}) has been canceled.")
         text = text_body(subject)
         expect(text).to include("Hello there, #{request.partner.name}")
-        expect(text).to include("One of your essentials requests (##{request.id}) have been canceled.")
+        expect(text).to include("One of your essentials requests (##{request.id}) has been canceled.")
       end
 
       it "is sent to both the partner and the request sender with the correct subject line" do

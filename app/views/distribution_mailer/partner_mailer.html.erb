@@ -329,7 +329,7 @@
                   <tr>
                     <td>
                       <% if @default_email_text.present? %>
-                        <%= @default_email_text_interpolated.html_safe %>
+                        <%= email_rich_text(@default_email_text_interpolated) %>
                       <% elsif @distribution_changes.blank? %>
                         You have a new distribution from <%= @partner.organization.name %>.
                         Please refer to the attachment for details.

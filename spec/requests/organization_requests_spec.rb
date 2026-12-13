@@ -519,6 +519,71 @@ RSpec.describe "Organizations", type: :request do
           expect(email_html.text).to include("See you soon, Example Partner Agency!")
           expect(email_html.text).not_to include("Saved reminder text")
         end
+
+        context "with unsaved deadline settings" do
+          subject do
+            post email_preview_organization_path, params: {
+              email_type: email_type, email_text: email_text,
+              organization: {deadline_day: "20", reminder_schedule_service: {by_month_or_week: "day_of_month", day_of_month: "25"}}
+            }
+          end
+
+          it "gives the deadline after the next reminder date, without saving the settings", :aggregate_failures do
+            travel_to Time.zone.local(2026, 3, 2) do
+              subject
+            end
+
+            # The next reminder goes out on Mar 25, after the 20th, so its deadline is Apr 20.
+            expect(email_html.text).to include("submitted by Mon, 20 Apr 2026")
+            expect(organization.reload.deadline_day).not_to eq(20)
+          end
+        end
+
+        context "with an out-of-range deadline day" do
+          subject do
+            post email_preview_organization_path, params: {email_type: email_type, organization: {deadline_day: "40"}}
+          end
+
+          it "falls back to the example deadline" do
+            travel_to Time.zone.local(2026, 3, 2) do
+              subject
+            end
+
+            expect(email_html.text).to include("submitted by Fri, 10 Apr 2026")
+          end
+        end
+
+        context "with formatted text" do
+          let(:email_text) { "<h1>Big news</h1><blockquote>Quoted</blockquote><pre>code</pre>" }
+
+          it "gives headings, quotes and code blocks their own inline styles", :aggregate_failures do
+            subject
+            expect(email_html.at_css("h1:contains('Big news')")["style"]).to include("text-transform: none")
+            expect(email_html.at_css("blockquote")["style"]).to include("border-left")
+            expect(email_html.at_css("pre")["style"]).to include("background-color")
+          end
+        end
+      end
+
+      context "for the partner invitation email" do
+        let(:email_type) { "partner_invitation" }
+        let(:email_text) { "Welcome <b>aboard</b>!" }
+
+        before { organization.update!(invitation_text: "Saved invitation text") }
+
+        it "renders the whole email with the given text", :aggregate_failures do
+          expect { subject }.not_to change { [Partner.count, User.count] }
+
+          expect(response).to be_successful
+          expect(preview.text).to include("You've been invited to be a partner with #{organization.name}")
+          expect(preview.text).to include("Preview using an example partner. It updates as you make changes, before you save.")
+          expect(email_html.text).to include("Hello #{EmailTemplatePreviewMailer::EXAMPLE_PARTNER_EMAIL}")
+          expect(email_html.text).to include("You've been invited to become a partner with #{organization.name}!")
+          expect(email_html.text).to include("Welcome <b>aboard</b>!")
+          expect(email_html.text).to include("Please contact bank@example.com")
+          expect(email_html.text).not_to include("Saved invitation text")
+          expect(organization.reload.invitation_text).to eq("Saved invitation text")
+        end
       end
 
       {
@@ -538,7 +603,7 @@ RSpec.describe "Organizations", type: :request do
 
             expect(response).to be_successful
             expect(preview.text).to include(subject_text)
-            expect(preview.text).not_to include("Unsaved changes are included")
+            expect(preview.text).to include(EmailTemplatePreviewMailer.note_for(type))
             expect(email_html.text).to include(body_text)
           end
         end
@@ -564,6 +629,14 @@ RSpec.describe "Organizations", type: :request do
           organization.update!(receive_email_on_requests: true)
           post email_preview_organization_path, params: { email_type: email_type }
           expect(Nokogiri::HTML(response.body).text).to include("bank@example.com")
+        end
+
+        it "uses the unsaved choice of whether the bank receives emails on requests", :aggregate_failures do
+          organization.update!(receive_email_on_requests: false)
+          post email_preview_organization_path, params: { email_type: email_type, organization: { receive_email_on_requests: "true" } }
+
+          expect(Nokogiri::HTML(response.body).text).to include("bank@example.com")
+          expect(organization.reload.receive_email_on_requests).to be false
         end
       end
 

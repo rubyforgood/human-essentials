@@ -19,6 +19,17 @@ module Requests
       end
     end
 
+    # Renders the email the partner will get, with the reason typed so far.
+    def preview
+      request = current_organization.requests.find(params[:request_id])
+      request.discard_reason = params[:email_text].to_s.strip.presence
+
+      email = RequestMailer.request_cancel_partner_notification(request: request).message
+      note = "This is the email we will send when you cancel this request. It updates as you type the reason."
+      note = "This partner is deactivated, so this email will not be sent." if request.partner.deactivated?
+      render partial: "shared/email_preview", locals: {email: email, note: note}
+    end
+
     private
 
     def cancelation_params

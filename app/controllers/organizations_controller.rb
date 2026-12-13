@@ -27,17 +27,19 @@ class OrganizationsController < ApplicationController
   end
 
   # Renders one of the emails sent on the bank's behalf, filled in with example
-  # values. For the customizable emails it uses the (possibly unsaved) text
-  # from the edit form.
+  # values. It uses the (possibly unsaved) custom text and settings from the
+  # edit form; they are applied to the organization in memory, never saved.
   def email_preview
-    email_type = params[:email_type].to_s
-    return head(:bad_request) unless EmailTemplatePreviewMailer::EMAIL_TYPES.include?(email_type)
+    # Look the type up in the allowlist so only its own strings are ever sent.
+    email_type = EmailTemplatePreviewMailer::EMAIL_TYPES.find { |type| type == params[:email_type] }
+    return head(:bad_request) unless email_type
 
-    @email = EmailTemplatePreviewMailer.public_send(email_type, current_organization, params[:email_text].to_s).message
-    render partial: "email_preview", locals: {
-      email: @email,
-      customizable: EmailTemplatePreviewMailer::CUSTOMIZABLE_EMAIL_TYPES.include?(email_type)
-    }
+    organization = current_organization
+    organization.assign_attributes(email_preview_settings_params)
+    organization.reminder_schedule.assign_attributes(email_preview_reminder_schedule_params)
+
+    @email = EmailTemplatePreviewMailer.public_send(email_type, organization, params[:email_text].to_s).message
+    render partial: "shared/email_preview", locals: {email: @email, note: EmailTemplatePreviewMailer.note_for(email_type)}
   end
 
   def invite_user
@@ -123,6 +125,15 @@ class OrganizationsController < ApplicationController
       partner_form_fields: [],
       request_unit_names: []
     )
+  end
+
+  # The settings an email preview may use before they are saved.
+  def email_preview_settings_params
+    params.fetch(:organization, {}).permit(:deadline_day, :receive_email_on_requests)
+  end
+
+  def email_preview_reminder_schedule_params
+    params.fetch(:organization, {}).fetch(:reminder_schedule_service, {}).permit([*ReminderScheduleService::REMINDER_SCHEDULE_FIELDS])
   end
 
   def reminder_schedule_params

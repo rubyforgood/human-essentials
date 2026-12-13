@@ -6,19 +6,35 @@
 # fixed example values instead of data from the bank. The bank's own name and
 # email still appear wherever the real email uses them.
 #
-# Every preview takes the same arguments: the organization and, for the two
+# Every preview takes the same arguments: the organization and, for the
 # emails whose text a bank can customize, the (possibly unsaved) custom text.
+# The organization may also carry unsaved settings from the settings form.
 class EmailTemplatePreviewMailer < ApplicationMailer
-  CUSTOMIZABLE_EMAIL_TYPES = %w[distribution deadline_reminder].freeze
-  EMAIL_TYPES = (CUSTOMIZABLE_EMAIL_TYPES + %w[
-    distribution_reminder
-    partner_approval_request
-    partner_application_approved
-    partner_recertification_request
-    request_confirmation
-    request_canceled
-    role_added
-  ]).freeze
+  helper Devise::Controllers::UrlHelpers
+
+  # What each preview fills in with example values, for the note above it.
+  EXAMPLE_DESCRIPTIONS = {
+    "partner_invitation" => "an example partner",
+    "partner_approval_request" => "an example partner",
+    "partner_application_approved" => "an example partner",
+    "partner_recertification_request" => "an example partner",
+    "deadline_reminder" => "an example partner",
+    "distribution_reminder" => "an example partner and distribution",
+    "distribution" => "an example partner and distribution",
+    "request_confirmation" => "an example partner and request",
+    "request_canceled" => "an example partner and request",
+    "role_added" => "an example user"
+  }.freeze
+  EMAIL_TYPES = EXAMPLE_DESCRIPTIONS.keys.freeze
+  # Previews that use text or settings from the form, and so update as the
+  # bank edits them.
+  LIVE_EMAIL_TYPES = %w[partner_invitation deadline_reminder distribution request_confirmation].freeze
+
+  def self.note_for(email_type)
+    note = "Preview using #{EXAMPLE_DESCRIPTIONS.fetch(email_type)}."
+    note += " It updates as you make changes, before you save." if LIVE_EMAIL_TYPES.include?(email_type)
+    note
+  end
 
   EXAMPLE_PARTNER_NAME = "Example Partner Agency"
   EXAMPLE_PARTNER_EMAIL = "partner@example.com"
@@ -60,7 +76,7 @@ class EmailTemplatePreviewMailer < ApplicationMailer
   def deadline_reminder(organization, email_text = nil)
     @organization = organization
     @partner = example_partner(organization)
-    @deadline = example_deadline
+    @deadline = deadline_for(organization)
     reminder_email_text = ActionText::RichText.new(body: email_text)
     @reminder_email_text_interpolated = TextInterpolatorService.new(reminder_email_text.body.to_s, {
       partner_name: @partner.name
@@ -69,6 +85,21 @@ class EmailTemplatePreviewMailer < ApplicationMailer
     preview_mail("reminder_deadline_mailer", "notify_deadline",
       to: EXAMPLE_PARTNER_EMAIL,
       subject: "#{organization.name} Deadline Reminder")
+  end
+
+  # CustomDeviseMailer#invitation_instructions, for a partner's primary user.
+  # Devise renders this template without the mailer layout.
+  def partner_invitation(organization, email_text = nil)
+    @organization = organization.dup.tap { |org| org.invitation_text = email_text }
+    @resource = example_partner_user(example_partner(@organization))
+    @token = "example"
+    template = "users/mailer/invitation_instructions"
+
+    mail(to: EXAMPLE_PARTNER_EMAIL,
+      subject: "You've been invited to be a partner with #{organization.name}") do |format|
+      format.text { render template, layout: false }
+      format.html { render template, layout: false }
+    end
   end
 
   # DistributionMailer#reminder_email, sent the day before a distribution.
@@ -163,8 +194,30 @@ class EmailTemplatePreviewMailer < ApplicationMailer
     Partner.new(id: 0, name: EXAMPLE_PARTNER_NAME, email: EXAMPLE_PARTNER_EMAIL, organization: organization)
   end
 
+  # User#partner goes through the user's roles, so it can't be set on an
+  # unsaved user; stub it, and make the user the partner's primary user.
+  def example_partner_user(partner)
+    user = User.new(email: EXAMPLE_PARTNER_EMAIL, invitation_sent_at: Time.current)
+    user.define_singleton_method(:partner) { partner }
+    partner.define_singleton_method(:primary_user) { user }
+    user
+  end
+
   def example_distribution_time
     (Time.zone.today + 7.days).in_time_zone.change(hour: 10)
+  end
+
+  # The deadline the next reminder will give, as the settings page describes
+  # it: the deadline day following the next reminder date. Falls back to an
+  # example date while the settings are blank or out of range.
+  def deadline_for(organization)
+    deadline_day = organization.deadline_day
+    if deadline_day.present? &&
+        deadline_day.between?(ReminderScheduleService::MIN_DAY_OF_MONTH, ReminderScheduleService::MAX_DAY_OF_MONTH)
+      deadline = DeadlineService.new(deadline_day: deadline_day,
+        today: organization.reminder_schedule&.next_occurrence&.to_date).next_deadline
+    end
+    deadline || example_deadline
   end
 
   def example_deadline
