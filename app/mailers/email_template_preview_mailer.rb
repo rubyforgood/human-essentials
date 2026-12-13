@@ -1,14 +1,17 @@
 # Renders the emails that Human Essentials sends on a bank's behalf so the
 # bank can preview them from the organization settings page.
 #
-# Messages built here are only rendered, never delivered. Each one reuses the
-# real email's template, but fills in partners, dates, items and so on with
-# fixed example values instead of data from the bank. The bank's own name and
-# email still appear wherever the real email uses them.
+# Messages built here are only rendered, never delivered. They fill in
+# partners, dates, items and so on with fixed example values instead of data
+# from the bank; the bank's own name and email still appear wherever the real
+# email uses them. Where the real mailer works with unsaved example records,
+# the preview uses it as is; otherwise a method here renders the real email's
+# template.
 #
-# Every preview takes the same arguments: the organization and, for the
-# emails whose text a bank can customize, the (possibly unsaved) custom text.
-# The organization may also carry unsaved settings from the settings form.
+# Get a preview with EmailTemplatePreviewMailer.preview. It takes the email
+# type, the organization (which may carry unsaved settings from the settings
+# form) and, for the emails whose text a bank can customize, the (possibly
+# unsaved) custom text.
 class EmailTemplatePreviewMailer < ApplicationMailer
   helper Devise::Controllers::UrlHelpers
 
@@ -29,6 +32,29 @@ class EmailTemplatePreviewMailer < ApplicationMailer
   # Previews that use text or settings from the form, and so update as the
   # bank edits them.
   LIVE_EMAIL_TYPES = %w[partner_invitation deadline_reminder distribution request_confirmation].freeze
+
+  # Returns the preview of an email, as a Mail::Message.
+  def self.preview(email_type, organization, email_text = nil)
+    partner = example_partner(organization)
+    mail =
+      case email_type
+      when "partner_approval_request"
+        OrganizationMailer.partner_approval_request(organization: organization, partner: partner)
+      when "partner_application_approved"
+        PartnerMailer.application_approved(partner: partner)
+      when "partner_recertification_request"
+        PartnerMailer.recertification_request(partner: partner)
+      when "role_added"
+        UserMailer.role_added(User.new(name: EXAMPLE_USER_NAME, email: EXAMPLE_USER_EMAIL), organization, [Role::ORG_USER])
+      else
+        public_send(email_type, organization, email_text)
+      end
+    mail.message
+  end
+
+  def self.example_partner(organization)
+    Partner.new(id: 0, name: EXAMPLE_PARTNER_NAME, email: EXAMPLE_PARTNER_EMAIL, organization: organization)
+  end
 
   def self.note_for(email_type)
     note = "Preview using #{EXAMPLE_DESCRIPTIONS.fetch(email_type)}."
@@ -113,35 +139,6 @@ class EmailTemplatePreviewMailer < ApplicationMailer
       subject: "#{@partner.name} Distribution Reminder")
   end
 
-  # OrganizationMailer#partner_approval_request, sent to the bank.
-  def partner_approval_request(organization, _email_text = nil)
-    @organization = organization
-    @partner = example_partner(organization)
-
-    preview_mail("organization_mailer", "partner_approval_request",
-      to: organization.email,
-      subject: "[Action Required] Approval requested for #{@partner.name}")
-  end
-
-  # PartnerMailer#application_approved.
-  def partner_application_approved(organization, _email_text = nil)
-    @organization = organization
-    @partner = example_partner(organization)
-
-    preview_mail("partner_mailer", "application_approved",
-      to: EXAMPLE_PARTNER_EMAIL, subject: "Application Approved")
-  end
-
-  # PartnerMailer#recertification_request.
-  def partner_recertification_request(organization, _email_text = nil)
-    @organization = organization
-    @partner = example_partner(organization)
-
-    preview_mail("partner_mailer", "recertification_request",
-      to: EXAMPLE_PARTNER_EMAIL,
-      subject: "[Action Required] Please Update Your Agency Information")
-  end
-
   # RequestsConfirmationMailer#confirmation_email, sent when a partner makes a
   # request. The bank is copied only if it has chosen to receive these emails.
   def request_confirmation(organization, _email_text = nil)
@@ -174,16 +171,6 @@ class EmailTemplatePreviewMailer < ApplicationMailer
       subject: "Your essentials request (##{EXAMPLE_REQUEST_ID}) has been canceled.")
   end
 
-  # UserMailer#role_added, sent when an existing user is added to the bank.
-  def role_added(organization, _email_text = nil)
-    @user = User.new(name: EXAMPLE_USER_NAME, email: EXAMPLE_USER_EMAIL)
-    @resource = organization
-    @roles = [Role::ORG_USER]
-
-    preview_mail("user_mailer", "role_added",
-      to: EXAMPLE_USER_EMAIL, subject: "Role Added")
-  end
-
   private
 
   def preview_mail(template_path, template_name, **headers)
@@ -191,7 +178,7 @@ class EmailTemplatePreviewMailer < ApplicationMailer
   end
 
   def example_partner(organization)
-    Partner.new(id: 0, name: EXAMPLE_PARTNER_NAME, email: EXAMPLE_PARTNER_EMAIL, organization: organization)
+    self.class.example_partner(organization)
   end
 
   # User#partner goes through the user's roles, so it can't be set on an

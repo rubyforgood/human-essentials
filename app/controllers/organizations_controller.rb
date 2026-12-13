@@ -35,10 +35,12 @@ class OrganizationsController < ApplicationController
     return head(:bad_request) unless email_type
 
     organization = current_organization
-    organization.assign_attributes(email_preview_settings_params)
-    organization.reminder_schedule.assign_attributes(email_preview_reminder_schedule_params)
+    if params[:organization].present?
+      organization.assign_attributes(email_preview_settings_params)
+      organization.reminder_schedule.assign_attributes(reminder_schedule_params)
+    end
 
-    @email = EmailTemplatePreviewMailer.public_send(email_type, organization, params[:email_text].to_s).message
+    @email = EmailTemplatePreviewMailer.preview(email_type, organization, params[:email_text].to_s)
     render partial: "shared/email_preview", locals: {email: @email, note: EmailTemplatePreviewMailer.note_for(email_type)}
   end
 
@@ -129,11 +131,7 @@ class OrganizationsController < ApplicationController
 
   # The settings an email preview may use before they are saved.
   def email_preview_settings_params
-    params.fetch(:organization, {}).permit(:deadline_day, :receive_email_on_requests)
-  end
-
-  def email_preview_reminder_schedule_params
-    params.fetch(:organization, {}).fetch(:reminder_schedule_service, {}).permit([*ReminderScheduleService::REMINDER_SCHEDULE_FIELDS])
+    params.require(:organization).permit(:deadline_day, :receive_email_on_requests)
   end
 
   def reminder_schedule_params

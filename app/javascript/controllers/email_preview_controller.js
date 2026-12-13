@@ -24,21 +24,10 @@ export default class extends Controller {
   connect() {
     this.closedLabel = this.labelTarget.textContent
     this.fetchCount = 0
-    if (this.watchesFields()) {
-      this.fieldChanged = this.fieldChanged.bind(this)
-      // Plain inputs fire "input"; the rich text (Trix) editors fire
-      // "trix-change" once they have updated their hidden input.
-      document.addEventListener("input", this.fieldChanged)
-      document.addEventListener("trix-change", this.fieldChanged)
-    }
   }
 
   disconnect() {
     clearTimeout(this.refreshTimer)
-    if (this.watchesFields()) {
-      document.removeEventListener("input", this.fieldChanged)
-      document.removeEventListener("trix-change", this.fieldChanged)
-    }
   }
 
   toggle() {
@@ -54,18 +43,11 @@ export default class extends Controller {
     this.buttonTarget.disabled = true
     this.labelTarget.textContent = "Loading preview..."
 
-    try {
-      const html = await this.fetchPreview()
-      if (html !== null) this.outputTarget.innerHTML = html
-    } catch (error) {
-      console.error(`EmailPreviewController: ${error}`)
-      this.outputTarget.innerHTML =
-        '<div class="alert alert-warning mb-0">Sorry, the preview could not be loaded.</div>'
-    } finally {
-      this.labelTarget.textContent = this.hideLabelValue
-      this.outputTarget.classList.remove("d-none")
-      this.buttonTarget.disabled = false
-    }
+    await this.load()
+
+    this.labelTarget.textContent = this.hideLabelValue
+    this.outputTarget.classList.remove("d-none")
+    this.buttonTarget.disabled = false
   }
 
   close() {
@@ -76,6 +58,8 @@ export default class extends Controller {
     this.labelTarget.textContent = this.closedLabel
   }
 
+  // Listens for "input" (plain inputs) and "trix-change" (rich text editors,
+  // once they have updated their hidden input) anywhere on the page.
   fieldChanged(event) {
     if (!this.isOpen) return
 
@@ -86,37 +70,47 @@ export default class extends Controller {
     if (!isTextField && !isSetting) return
 
     clearTimeout(this.refreshTimer)
-    this.refreshTimer = setTimeout(() => this.refresh(), REFRESH_DELAY_MS)
+    this.refreshTimer = setTimeout(() => this.load(), REFRESH_DELAY_MS)
   }
 
-  // Fetch the preview again and swap in the new email, keeping the frame and
-  // its height so the page doesn't jump. On failure, keep the last preview.
-  async refresh() {
+  // Fetch the preview and show it. Only the newest fetch is shown, so a slow
+  // response, or a slow failure, never replaces a newer preview. If a fetch
+  // fails while an email is already shown, keep showing it.
+  async load() {
+    const fetchNumber = ++this.fetchCount
+    const isCurrent = () => fetchNumber === this.fetchCount && this.isOpen
+    let html
     try {
-      const html = await this.fetchPreview()
-      if (html === null || !this.isOpen) return
-
-      const fresh = document.createElement("template")
-      fresh.innerHTML = html
-      const freshFrame = fresh.content.querySelector("iframe")
-      const freshHeader = fresh.content.querySelector(".card-header")
-      const header = this.outputTarget.querySelector(".card-header")
-
-      if (this.hasFrameTarget && freshFrame && header && freshHeader) {
-        header.replaceWith(freshHeader)
-        this.frameTarget.srcdoc = freshFrame.getAttribute("srcdoc")
-      } else {
-        this.outputTarget.innerHTML = html
-      }
+      html = await this.fetchPreview()
     } catch (error) {
       console.error(`EmailPreviewController: ${error}`)
+      if (isCurrent() && !this.hasFrameTarget) {
+        this.outputTarget.innerHTML =
+          '<div class="alert alert-warning mb-0">Sorry, the preview could not be loaded.</div>'
+      }
+      return
+    }
+    if (isCurrent()) this.show(html)
+  }
+
+  // Show a fetched preview. When an email is already shown, swap in the new
+  // one but keep the frame and its height, so the page doesn't jump.
+  show(html) {
+    const fresh = document.createElement("template")
+    fresh.innerHTML = html
+    const freshFrame = fresh.content.querySelector("iframe")
+    const freshHeader = fresh.content.querySelector(".card-header")
+    const header = this.outputTarget.querySelector(".card-header")
+
+    if (this.hasFrameTarget && freshFrame && header && freshHeader) {
+      header.replaceWith(freshHeader)
+      this.frameTarget.srcdoc = freshFrame.getAttribute("srcdoc")
+    } else {
+      this.outputTarget.innerHTML = html
     }
   }
 
-  // Returns the preview's HTML, or null if a newer fetch has started since,
-  // so a slow response never replaces a newer one.
   async fetchPreview() {
-    const fetchNumber = ++this.fetchCount
     const body = new FormData()
     body.append("email_type", this.emailTypeValue)
     body.append("email_text", this.emailText())
@@ -141,8 +135,7 @@ export default class extends Controller {
     })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
 
-    const html = await response.text()
-    return fetchNumber === this.fetchCount ? html : null
+    return response.text()
   }
 
   // Grow the iframe to fit the email so the page, not the iframe, scrolls.
@@ -167,10 +160,6 @@ export default class extends Controller {
     fit()
     // Web fonts used by the email can change its height once they load.
     doc.fonts?.ready.then(fit)
-  }
-
-  watchesFields() {
-    return Boolean(this.fieldNameValue) || this.settingNamesValue.length > 0
   }
 
   form() {

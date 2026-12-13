@@ -77,7 +77,7 @@ RSpec.describe "Organization management", type: :system, js: true do
         choose('organization[deadline_reminders_enabled]', option: true)
       end
 
-      it "previews the distribution email inline with example values and unsaved text" do
+      it "previews the distribution email inline with unsaved text, updating it as the text is edited" do
         find("trix-editor#organization_default_email_text").set("Hello %{partner_name}, see you on %{distribution_date}!")
 
         within("[data-controller='email-preview'][data-email-preview-email-type-value='distribution']") do
@@ -87,6 +87,14 @@ RSpec.describe "Organization management", type: :system, js: true do
           within_frame(find("iframe")) do
             expect(page).to have_content("Hello Example Partner Agency, see you on #{(Time.zone.today + 7.days).strftime("%m/%d/%Y")}!")
           end
+        end
+
+        find("trix-editor#organization_default_email_text").set("Thanks, %{partner_name}!")
+
+        within("[data-controller='email-preview'][data-email-preview-email-type-value='distribution']") do
+          # Check the frame's srcdoc from the page: Capybara retries this, while
+          # inside the frame it could keep reading the copy being replaced.
+          expect(page).to have_css("iframe[srcdoc*='Thanks, Example Partner Agency!']")
 
           click_on "Hide preview of distribution email"
           expect(page).not_to have_css("iframe")
@@ -125,19 +133,6 @@ RSpec.describe "Organization management", type: :system, js: true do
         # inside the frame it could keep reading the copy being replaced.
         within("[data-controller='email-preview'][data-email-preview-email-type-value='partner_invitation']") do
           expect(page).to have_css("iframe[srcdoc*='We look forward to working with you']")
-        end
-      end
-
-      it "updates the open distribution preview as the rich text is edited" do
-        within("[data-controller='email-preview'][data-email-preview-email-type-value='distribution']") do
-          click_on "Preview distribution email"
-          expect(page).to have_css("iframe")
-        end
-
-        find("trix-editor#organization_default_email_text").set("Thanks, %{partner_name}!")
-
-        within("[data-controller='email-preview'][data-email-preview-email-type-value='distribution']") do
-          expect(page).to have_css("iframe[srcdoc*='Thanks, Example Partner Agency!']")
         end
       end
 

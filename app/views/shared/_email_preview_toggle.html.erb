@@ -8,6 +8,7 @@
 <% hide_label = label.sub(/\APreview\b/, "Hide preview of") %>
 <div class="mb-3"
      data-controller="email-preview"
+     data-action="input@document->email-preview#fieldChanged trix-change@document->email-preview#fieldChanged"
      data-email-preview-url-value="<%= local_assigns.fetch(:url) { email_preview_organization_path } %>"
      data-email-preview-email-type-value="<%= local_assigns[:email_type] %>"
      data-email-preview-field-name-value="<%= local_assigns[:field_name] %>"
