@@ -1,6 +1,8 @@
 class RequestMailer < ApplicationMailer
-  def request_cancel_partner_notification(request_id:)
-    @request ||= Request.find(request_id)
+  # Deliveries pass request_id. The cancellation page's preview passes the
+  # request itself, with the reason the bank has typed but not yet saved.
+  def request_cancel_partner_notification(request_id: nil, request: nil)
+    @request = request || Request.find(request_id)
     @organization ||= @request.organization
     @partner = @request.partner
 
