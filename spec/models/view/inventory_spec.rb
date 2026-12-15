@@ -89,6 +89,14 @@ RSpec.describe View::Inventory do
         expect(results[2].quantity).to eq(600)
       end
     end
+
+    it "should sort item names case-insensitively" do
+      storage_location3 = create(:storage_location, name: "SL3", organization: organization)
+      lowercase_item = create(:item, name: "apple", organization: organization)
+      TestInventory.create_inventory(organization, {storage_location3.id => {item1.id => 5, lowercase_item.id => 5}})
+      results = described_class.new(organization.id).items_for_location(storage_location3.id)
+      expect(results.map(&:name)).to eq(["apple", "Item XYZ"])
+    end
   end
 
   describe ".total_inventory" do

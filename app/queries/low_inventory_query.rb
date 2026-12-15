@@ -20,6 +20,6 @@ class LowInventoryQuery
       end
     end
 
-    low_inventory_items.sort_by { |item| item.name }
+    low_inventory_items.sort_by { |item| item.name.downcase }
   end
 end

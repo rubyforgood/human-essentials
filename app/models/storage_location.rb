@@ -78,7 +78,7 @@ class StorageLocation < ApplicationRecord
     inventory
       .all_items
       .uniq(&:item_id)
-      .sort_by(&:name)
+      .sort_by { |item| item.name.downcase }
       .map { |i| Option.new(name: i.name, id: i.item_id) }
   end
 

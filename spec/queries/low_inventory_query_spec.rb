@@ -125,4 +125,16 @@ RSpec.describe LowInventoryQuery do
       })
     end
   end
+
+  context "when several items are low" do
+    let(:minimum_quantity) { 200 }
+
+    it "should sort the items by name case-insensitively" do
+      item.update!(name: "Banana")
+      lowercase_item = create :item, organization: organization, name: "apple", on_hand_minimum_quantity: 200
+      TestInventory.create_inventory(organization, {storage_location.id => {item.id => current_quantity, lowercase_item.id => 10}})
+      result = LowInventoryQuery.call(organization).map(&:name)
+      expect(result).to eq(["apple", "Banana"])
+    end
+  end
 end
