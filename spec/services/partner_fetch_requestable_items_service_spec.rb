@@ -41,6 +41,21 @@ RSpec.describe PartnerFetchRequestableItemsService do
           expect(got_items).to eq(["Item 1"])
         end
       end
+
+      context 'when item names differ in case' do
+        let(:org_items) do
+          [
+            build(:item, active: true, visible_to_partners: true, name: 'Banana'),
+            build(:item, active: true, visible_to_partners: true, name: 'apple'),
+            build(:item, active: true, visible_to_partners: true, name: 'Carrot')
+          ]
+        end
+
+        it 'should sort the items by name case-insensitively' do
+          got_items = subject.map { |i| i[0] }
+          expect(got_items).to eq(%w[apple Banana Carrot])
+        end
+      end
     end
 
     context 'org with any amount of items' do

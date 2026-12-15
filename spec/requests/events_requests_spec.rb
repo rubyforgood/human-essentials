@@ -96,6 +96,15 @@ RSpec.describe "Events", type: :request do
         links = td_with_items.css("a").map(&:text)
         expect(links).to eq(links.sort_by(&:downcase))
       end
+
+      it "should list items in the item filter in case-insensitive alphabetical order" do
+        %w[Zebra apple Monkey].each { |name| create(:item, organization: organization, name: name) }
+
+        get events_path(format: "html")
+
+        options = Nokogiri::HTML(response.body).css("select[name='filters[by_item]'] option").map(&:text)
+        expect(options & %w[Zebra apple Monkey]).to eq(%w[apple Monkey Zebra])
+      end
       it "should show deleted items on regular event without crashing" do
         deleted_item = create(:item, organization: organization)
         travel(-1.day) do

@@ -10,7 +10,7 @@ class PartnerFetchRequestableItemsService
       partner.requestable_items.active.visible
     end
 
-    requestable_items.map { |item| [item.name, item.id] }.sort
+    requestable_items.map { |item| [item.name, item.id] }.sort_by { |name, id| [name.downcase, id] }
   end
 
   private
