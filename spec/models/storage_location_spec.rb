@@ -132,6 +132,16 @@ RSpec.describe StorageLocation, type: :model do
         create(:storage_location, :with_items, item: items[2], item_quantity: 5, organization: organization)
         expect(StorageLocation.items_inventoried(organization).length).to eq(2)
       end
+
+      it "sorts the items by name case-insensitively" do
+        names = ["Banana", "apple", "Carrot"]
+        TestInventory.create_inventory(organization, {
+          create(:storage_location, organization: organization).id => names.to_h do |name|
+            [create(:item, name: name, organization: organization).id, 5]
+          end
+        })
+        expect(StorageLocation.items_inventoried(organization).map(&:name)).to eq(["apple", "Banana", "Carrot"])
+      end
     end
 
     describe "item_total" do

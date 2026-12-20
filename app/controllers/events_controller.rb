@@ -13,7 +13,7 @@ class EventsController < ApplicationController
     if params.dig(:filters, :date_range).present? || params[:eventable_id].blank?
       @events = @events.during(helpers.selected_range)
     end
-    @items = current_organization.items.sort_by(&:name)
+    @items = current_organization.items.sort_by { |item| item.name.downcase }
     @locations = current_organization.storage_locations
 
     respond_to do |format|
