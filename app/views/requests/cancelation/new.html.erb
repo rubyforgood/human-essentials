@@ -34,6 +34,12 @@
                   <div class='font-light text-md text-yellow-600'>This will be included in the email notification we send to the partner</div>
                   <div class="font-light text-sm text-red">Note: cancellation emails will not be sent to deactivated partners</div>
                 </div>
+                <div class="pt-2">
+                  <%= render "shared/email_preview_toggle",
+                        url: preview_request_cancelation_path(request_id: @request.id),
+                        label: "Preview cancellation email",
+                        field_name: "cancelation[reason]" %>
+                </div>
 
                 <div class='flex flex-row justify-end pt-2'>
                   <%= f.submit 'Yes. Cancel Request', class: 'btn btn-primary' %>

@@ -277,5 +277,52 @@ RSpec.describe 'Requests', type: :request do
         end
       end
     end
+
+    describe 'POST #preview for cancelation' do
+      let(:partner) { create(:partner, organization: organization, name: 'Sunny Side Shelter') }
+      let(:item) { create(:item, organization: organization, name: 'Kids (Size 3)') }
+      let(:request) do
+        create(:request, organization: organization, partner: partner,
+          request_items: [{ 'item_id' => item.id, 'quantity' => 25 }])
+      end
+      let(:preview) { Nokogiri::HTML(response.body) }
+      let(:email_html) { Nokogiri::HTML(preview.at_css('iframe')['srcdoc']) }
+
+      subject { post preview_request_cancelation_path(request_id: request.id), params: { email_text: 'Out of stock this month' } }
+
+      it 'renders the email to the partner with the unsaved reason and the request\'s items', :aggregate_failures do
+        subject
+
+        expect(response).to be_successful
+        expect(preview.text).to include("Your essentials request (##{request.id}) has been canceled.")
+        expect(preview.text).to include(partner.email)
+        expect(preview.text).to include('It updates as you type the reason')
+        expect(email_html.text).to include('Hello there, Sunny Side Shelter')
+        expect(email_html.text).to include('Out of stock this month')
+        expect(email_html.text).to include('25 x Kids (Size 3)')
+      end
+
+      it 'does not cancel the request or save the reason' do
+        expect { subject }.not_to change { request.reload.attributes }
+      end
+
+      context 'when the partner is deactivated' do
+        let(:partner) { create(:partner, :deactivated, organization: organization) }
+
+        it 'says the email will not be sent' do
+          subject
+          expect(preview.text).to include('This partner is deactivated, so this email will not be sent.')
+        end
+      end
+
+      context 'when the request belongs to another organization' do
+        let(:request) { create(:request, organization: create(:organization)) }
+
+        it 'is not found' do
+          subject
+          expect(response).to have_http_status(:not_found)
+        end
+      end
+    end
   end
 end

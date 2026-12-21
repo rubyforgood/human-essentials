@@ -26,6 +26,24 @@ class OrganizationsController < ApplicationController
     end
   end
 
+  # Renders one of the emails sent on the bank's behalf, filled in with example
+  # values. It uses the (possibly unsaved) custom text and settings from the
+  # edit form; they are applied to the organization in memory, never saved.
+  def email_preview
+    # Look the type up in the allowlist so only its own strings are ever sent.
+    email_type = EmailTemplatePreviewMailer::EMAIL_TYPES.find { |type| type == params[:email_type] }
+    return head(:bad_request) unless email_type
+
+    organization = current_organization
+    if params[:organization].present?
+      organization.assign_attributes(email_preview_settings_params)
+      organization.reminder_schedule.assign_attributes(reminder_schedule_params)
+    end
+
+    @email = EmailTemplatePreviewMailer.preview(email_type, organization, params[:email_text].to_s)
+    render partial: "shared/email_preview", locals: {email: @email, note: EmailTemplatePreviewMailer.note_for(email_type)}
+  end
+
   def invite_user
     UserInviteService.invite(email: params[:email],
       name: params[:name],
@@ -109,6 +127,11 @@ class OrganizationsController < ApplicationController
       partner_form_fields: [],
       request_unit_names: []
     )
+  end
+
+  # The settings an email preview may use before they are saved.
+  def email_preview_settings_params
+    params.require(:organization).permit(:deadline_day, :receive_email_on_requests)
   end
 
   def reminder_schedule_params
