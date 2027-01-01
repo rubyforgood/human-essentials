@@ -10,7 +10,7 @@ class HistoricalTrendService
     type_symbol = @type.tableize.to_sym # :distributions, :donations, :purchases
     records_for_type = @organization.send(type_symbol)
       .includes(items: :line_items)
-      .where(issued_at: 1.year.ago.beginning_of_month..Time.current)
+      .where(issued_at: 11.months.ago.beginning_of_month..Time.current)
 
     array_of_items = []
 

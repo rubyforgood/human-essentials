@@ -28,5 +28,21 @@ RSpec.describe HistoricalTrendService, type: :service do
       item1_quantities = service.series.first[:data]
       expect(item1_quantities.last).to be(line_items.pluck(:quantity).sum)
     end
+
+    it "does not add the same month last year to the current month" do
+      last_year_donation = create(:donation, organization:, issued_at: 1.year.ago.end_of_month)
+      create(:line_item, item: item1, itemizable_type: type, itemizable_id: last_year_donation.id, quantity: 500)
+
+      item1_quantities = service.series.first[:data]
+      expect(item1_quantities).to eq([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 120])
+    end
+
+    it "the first data point is the quantity for 11 months ago" do
+      oldest_donation = create(:donation, organization:, issued_at: 11.months.ago.beginning_of_month)
+      create(:line_item, item: item1, itemizable_type: type, itemizable_id: oldest_donation.id, quantity: 70)
+
+      item1_quantities = service.series.first[:data]
+      expect(item1_quantities).to eq([70, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 120])
+    end
   end
 end
