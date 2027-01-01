@@ -174,7 +174,7 @@ GEM
       bigdecimal
       rexml
     crass (1.0.10)
-    csv (3.3.5)
+    csv (3.4.0)
     cuprite (0.21)
       capybara (~> 3.0)
       ferrum (~> 0.21.0)
@@ -309,7 +309,7 @@ GEM
     fx (0.13.0)
       activerecord (>= 8.1)
       railties (>= 8.1)
-    geocoder (1.8.6)
+    geocoder (1.8.7)
       base64 (>= 0.1.0)
       csv (>= 3.0.0)
     globalid (1.4.0)
